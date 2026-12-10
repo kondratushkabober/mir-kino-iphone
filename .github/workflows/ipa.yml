@@ -1,0 +1,57 @@
+name: Unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode
+        run: xcodebuild -version
+
+      - name: Build unsigned
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project MirKinoSamsung.xcodeproj \
+            -scheme MirKinoSamsung \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            VALIDATE_PRODUCT=NO \
+            build
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP=$(find "$RUNNER_TEMP/DerivedData/Build/Products" -maxdepth 2 -type d -name "MirKinoSamsung.app" | head -n 1)
+          test -n "$APP"
+          test -x "$APP/MirKinoSamsung"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :NSLocalNetworkUsageDescription" "$APP/Info.plist"
+          rm -rf "$RUNNER_TEMP/Payload"
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/Payload/"
+          rm -rf "$RUNNER_TEMP/Payload/MirKinoSamsung.app/_CodeSignature"
+          (cd "$RUNNER_TEMP" && zip -qr "$GITHUB_WORKSPACE/MirKinoSamsung-unsigned.ipa" Payload)
+          unzip -t MirKinoSamsung-unsigned.ipa >/dev/null
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MirKinoSamsung-unsigned
+          path: MirKinoSamsung-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
