@@ -45,7 +45,7 @@ enum Lan {
         return 0
     }
 
-    static func scan(local: String, onProgress: (Int, Int) -> Void, onFound: (String) -> Void) {
+    static func scan(local: String, onProgress: @escaping (Int, Int) -> Void, onFound: @escaping (String) -> Void) {
         if rank(local) < 1 { return }
         let pieces = local.split(separator: ".")
         if pieces.count != 4 { return }
